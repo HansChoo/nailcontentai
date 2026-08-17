@@ -1,0 +1,314 @@
+import React, { useState } from 'react';
+import ReactMarkdown from 'react-markdown';
+import { GeneratedBlog } from '../types';
+import { Copy, Check, Info, Image as ImageIcon, Quote, Smile, MapPin, Video, Film } from 'lucide-react';
+
+interface ResultDisplayProps {
+  data: GeneratedBlog | null;
+}
+
+export const ResultDisplay: React.FC<ResultDisplayProps> = ({ data }) => {
+  const [copiedField, setCopiedField] = useState<string | null>(null);
+
+  if (!data) {
+    return (
+      <div className="flex flex-col items-center justify-center h-full text-slate-400 bg-white rounded-2xl border border-slate-100 shadow-sm p-10 min-h-[600px]">
+        <div className="w-20 h-20 mb-6 rounded-2xl bg-naver-light/30 flex items-center justify-center text-naver">
+          <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10l6 6v10a2 2 0 01-2 2z" />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 2v6h6" />
+          </svg>
+        </div>
+        <h3 className="text-xl font-bold text-slate-700 mb-2">원고가 이곳에 작성됩니다</h3>
+        <p className="text-slate-500 text-center max-w-md">
+          왼쪽 패널에 스튜디오 촬영 정보나 사연을 입력해 주세요.<br/>
+          네이버 검색 최적화(SEO) 로직이 반영된 완벽한 포스팅이 생성됩니다.
+        </p>
+      </div>
+    );
+  }
+
+  const handleCopyText = (text: string, field: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedField(field);
+    setTimeout(() => setCopiedField(null), 2000);
+  };
+
+  const handleCopyHtml = async (field: string) => {
+    const contentEl = document.getElementById('markdown-content');
+    if (!contentEl) return;
+    try {
+      const html = contentEl.innerHTML;
+      const blobHtml = new Blob([html], { type: 'text/html' });
+      const blobText = new Blob([contentEl.innerText], { type: 'text/plain' });
+      const data = [new ClipboardItem({ 'text/html': blobHtml, 'text/plain': blobText })];
+      await navigator.clipboard.write(data);
+      setCopiedField(field);
+      setTimeout(() => setCopiedField(null), 2000);
+    } catch (e) {
+      console.error(e);
+      // Fallback
+      handleCopyText(contentEl.innerText, field);
+    }
+  };
+
+  // Helper to retrieve capture images cyclically if multiple markers exist
+  const getCaptureImage = (index: number) => {
+    if (!data.attachedAssets?.captures || data.attachedAssets.captures.length === 0) return null;
+    return data.attachedAssets.captures[index % data.attachedAssets.captures.length];
+  };
+
+  // Internal counter for capture markers to assign different images
+  let captureMarkerCount = 0;
+
+  const getCharCount = (text: string) => {
+    const withoutSpaces = text.replace(/\s/g, '').length;
+    const withSpaces = text.length;
+    return `공백포함 ${withSpaces}자 / 공백제외 ${withoutSpaces}자`;
+  };
+
+  return (
+    <div className="max-w-4xl mx-auto space-y-8 pb-10">
+      
+      {/* Title Section */}
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="bg-slate-50 px-6 py-3 border-b border-slate-100 flex justify-between items-center">
+          <div className="flex items-center gap-3">
+            <span className="font-bold text-slate-700 text-sm">추천 제목 3종 (Title Options)</span>
+            <span className="text-[11px] bg-slate-200 text-slate-600 px-2 py-0.5 rounded-full">최대 25~30자 권장</span>
+          </div>
+        </div>
+        <div className="p-0 divide-y divide-slate-100">
+          {[
+            { id: 'standard', label: '검색 노출 최적화 (Standard)', value: data.titles?.standard || '제목 생성 오류' },
+            { id: 'emotional', label: '감성 자극형 (Emotional)', value: data.titles?.emotional || '제목 생성 오류' },
+            { id: 'clickbait', label: '호기심 유발형 (Click-bait)', value: data.titles?.clickbait || '제목 생성 오류' },
+          ].map((item) => (
+            <div key={item.id} className="p-5 hover:bg-slate-50 transition-colors flex justify-between items-start group gap-4">
+              <div className="flex-1">
+                <div className="flex items-center gap-2 mb-1.5">
+                  <span className="text-xs font-bold text-naver px-2 py-0.5 bg-naver/10 rounded-md">{item.label}</span>
+                  <span className="text-[11px] text-slate-400">{item.value.length}자</span>
+                </div>
+                <h1 className="text-lg font-bold text-slate-900 leading-tight">
+                  {item.value}
+                </h1>
+              </div>
+              <button 
+                onClick={() => handleCopyText(item.value, 'title-' + item.id)}
+                className="text-xs flex items-center gap-1 text-slate-500 hover:text-naver transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100 py-2 px-3 border border-slate-200 rounded-lg bg-white shadow-sm"
+              >
+                {copiedField === 'title-' + item.id ? <Check className="w-4 h-4 text-naver" /> : <Copy className="w-4 h-4" />}
+                {copiedField === 'title-' + item.id ? '복사됨' : '복사'}
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* SEO Strategy Explanation */}
+      <div className="bg-blue-50 border border-blue-100 rounded-xl p-5 flex items-start gap-3">
+        <Info className="w-5 h-5 text-blue-500 mt-0.5 flex-shrink-0" />
+        <div>
+          <h4 className="font-bold text-blue-800 text-sm mb-1">적용된 실시간 로직 (SmartBlock & D.I.A.+)</h4>
+          <p className="text-sm text-blue-700 leading-relaxed whitespace-pre-line">{data.seoStrategy}</p>
+        </div>
+      </div>
+
+      {/* Body Content */}
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="bg-slate-50 px-6 py-3 border-b border-slate-100 flex justify-between items-center sticky top-0 z-10">
+          <div className="flex items-center gap-3">
+            <span className="font-bold text-slate-700 text-sm">본문 (Body)</span>
+            <span className="text-[11px] bg-slate-200 text-slate-600 px-2 py-0.5 rounded-full">{getCharCount(data.content)}</span>
+          </div>
+          <button 
+            onClick={() => handleCopyHtml('content')}
+            className="text-sm font-bold flex items-center gap-2 bg-naver text-white px-4 py-1.5 rounded-lg hover:bg-naver-dark transition-all"
+          >
+            {copiedField === 'content' ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+            {copiedField === 'content' ? '복사 완료!' : '네이버 블로그 서식 복사'}
+          </button>
+        </div>
+        <div id="markdown-content" className="p-8 prose prose-slate max-w-none">
+          <ReactMarkdown
+            children={data.content.replace(/\*\*\s+(.*?)\s+\*\*/g, '**$1**').replace(/\*\*(.*?)\*\*/g, (match, p1) => `**${p1.trim()}**`)}
+            components={{
+              // Naver-style Blockquote
+              blockquote: ({ children }) => (
+                <blockquote style={{ borderLeft: '4px solid #d1d5db', paddingLeft: '16px', margin: '32px 0', color: '#4b5563', fontSize: '1.05rem', wordBreak: 'keep-all' }}>
+                  {children}
+                </blockquote>
+              ),
+              // Headers
+              h2: ({ children }) => (
+                <h2 style={{ fontSize: '1.4rem', fontWeight: '800', color: '#000', marginTop: '48px', marginBottom: '20px', letterSpacing: '-0.02em' }}>
+                  {children}
+                </h2>
+              ),
+              h3: ({ children }) => (
+                <h3 style={{ fontSize: '1.2rem', fontWeight: '700', color: '#111', marginTop: '32px', marginBottom: '16px', letterSpacing: '-0.02em' }}>
+                  {children}
+                </h3>
+              ),
+              hr: () => (
+                <hr style={{ border: 'none', borderTop: '1px solid #f1f5f9', margin: '40px 0' }} />
+              ),
+              // Bold text
+              strong: ({ children }) => (
+                <strong style={{ fontWeight: '800', color: '#000' }}>
+                  {children}
+                </strong>
+              ),
+              // Paragraphs & Special Guides
+              p: ({ children }) => {
+                const text = String(children);
+                
+                // 1. Video GIF Guide
+                if (text.includes('[🎬 영상 GIF]')) {
+                   return (
+                     <div className="my-6">
+                       {data.attachedAssets?.gif ? (
+                         <div className="rounded-xl overflow-hidden border border-slate-200 shadow-md">
+                           <img src={data.attachedAssets.gif} alt="Video GIF" className="w-full h-auto max-w-[320px] mx-auto" />
+                           <div className="bg-slate-50 py-2 px-3 text-center text-xs text-slate-500 font-medium">
+                             ▲ 직접 촬영한 영상 하이라이트
+                           </div>
+                         </div>
+                       ) : (
+                         <div className="p-4 bg-slate-100 border border-slate-300 border-dashed rounded text-center text-slate-400">
+                           <Video className="w-6 h-6 mx-auto mb-1" />
+                           영상 GIF 삽입 위치
+                         </div>
+                       )}
+                     </div>
+                   );
+                }
+
+                // 2. Video Capture Guide
+                if (text.includes('[🎞️ 영상 캡처')) {
+                  const currentImage = getCaptureImage(captureMarkerCount);
+                  captureMarkerCount++;
+                  const description = text.replace(/\[🎞️ 영상 캡처:|\]/g, '').trim();
+
+                  return (
+                    <div className="my-6 space-y-2">
+                       {currentImage ? (
+                         <div className="rounded-xl overflow-hidden border border-slate-200 shadow-sm">
+                           <img src={currentImage} alt="Video Capture" className="w-full h-auto" />
+                         </div>
+                       ) : (
+                         <div className="h-48 bg-slate-100 rounded-xl flex items-center justify-center text-slate-400">
+                           <Film className="w-8 h-8 opacity-50" />
+                         </div>
+                       )}
+                       <div className="flex items-center gap-2 text-sm text-slate-600 bg-slate-50 p-3 rounded-lg border border-slate-100">
+                         <Film className="w-4 h-4 text-naver" />
+                         <span>{description}</span>
+                       </div>
+                    </div>
+                  );
+                }
+
+                // 3. Generic Photo Guide
+                if (text.includes('[📸 사진 가이드:')) {
+                   const content = text.replace('[📸 사진 가이드:', '').replace(']', '');
+                   return (
+                     <div className="my-6 bg-slate-50 border-2 border-dashed border-slate-300 rounded-xl p-6 flex flex-col items-center justify-center gap-2 group hover:border-naver hover:bg-naver-light/20 transition-colors cursor-pointer" title="여기에 사진을 삽입하세요">
+                       <div className="p-3 bg-white rounded-full text-slate-400 group-hover:text-naver shadow-sm mb-1">
+                         <ImageIcon className="w-6 h-6" />
+                       </div>
+                       <span className="text-sm font-bold text-slate-700 group-hover:text-naver-dark">스튜디오/현장 사진 삽입 위치</span>
+                       <span className="text-xs text-slate-500 text-center max-w-sm">{content}</span>
+                     </div>
+                   );
+                }
+                
+                // Sticker Guide
+                if (text.includes('[😊 스티커:')) {
+                  const content = text.replace('[😊 스티커:', '').replace(']', '');
+                  return (
+                    <div className="my-4 flex justify-center">
+                      <div className="px-4 py-2 bg-amber-50 border border-amber-200 rounded-full flex items-center gap-2 text-amber-700 text-sm font-medium">
+                        <Smile className="w-4 h-4" />
+                        <span>스티커 추천: {content}</span>
+                      </div>
+                    </div>
+                  );
+                }
+
+                // Map Guide
+                if (text.includes('[📍 지도:')) {
+                  const content = text.replace('[📍 지도:', '').replace(']', '');
+                  return (
+                    <div className="my-4 mx-4 p-3 bg-white border border-slate-200 rounded-lg shadow-sm flex items-center gap-3">
+                      <div className="p-2 bg-green-50 text-green-600 rounded-lg">
+                        <MapPin className="w-5 h-5" />
+                      </div>
+                      <div className="flex flex-col">
+                        <span className="text-xs text-slate-400">네이버 지도 첨부</span>
+                        <span className="text-sm font-bold text-slate-800">{content}</span>
+                      </div>
+                    </div>
+                  );
+                }
+
+                return <p style={{ marginBottom: '24px', lineHeight: '1.8', color: '#222222', fontSize: '16px', wordBreak: 'keep-all' }}>{children}</p>;
+              }
+            }}
+          >
+          </ReactMarkdown>
+        </div>
+      </div>
+
+      {/* Reference Info (Separated UX) */}
+      {data.referenceInfo && (
+        <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-5 flex items-start gap-3">
+          <Info className="w-5 h-5 text-emerald-600 mt-0.5 flex-shrink-0" />
+          <div>
+            <h4 className="font-bold text-emerald-900 text-sm mb-1">참고한 헤마스튜디오 서비스/상품 정보</h4>
+            <p className="text-sm text-emerald-800 leading-relaxed">{data.referenceInfo}</p>
+          </div>
+        </div>
+      )}
+
+      {/* Safety Warning (Separated UX) */}
+      <div className="bg-amber-50 border border-amber-200 rounded-xl p-5 flex items-start gap-3">
+        <span className="text-xl">⚠️</span>
+        <div>
+          <h4 className="font-bold text-amber-900 text-sm mb-1">업로드 전 필수 확인</h4>
+          <p className="text-sm text-amber-800 leading-relaxed">
+            현재 글은 AI가 구조화한 초안입니다. 네이버 알고리즘 누락을 방지하기 위해 <strong>반드시 디렉터님만의 평소 말투로 10~20% 윤문</strong>하시고, 안내된 위치에 <strong>실제 촬영 현장/결과물 사진</strong>을 추가하신 뒤 발행해 주세요.
+          </p>
+        </div>
+      </div>
+
+      {/* Hashtags */}
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="bg-slate-50 px-6 py-3 border-b border-slate-100 flex justify-between items-center">
+          <span className="font-bold text-slate-700 text-sm">추천 해시태그 (SmartTag)</span>
+          <button 
+            onClick={() => {
+              const tagsText = data.hashtags.map(t => t.replace('#', '')).join(', ');
+              handleCopyText(tagsText, 'hashtags');
+            }}
+            className="text-xs flex items-center gap-1 text-naver hover:text-naver-dark font-bold transition-colors bg-naver-light/50 px-3 py-1.5 rounded"
+          >
+            {copiedField === 'hashtags' ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+            {copiedField === 'hashtags' ? '복사 완료!' : '네이버 태그 서식 복사 (,)'}
+          </button>
+        </div>
+        <div className="p-6">
+          <div className="flex flex-wrap gap-2">
+            {data.hashtags.map((tag, i) => (
+              <span key={i} className="px-3 py-1.5 bg-slate-100 text-slate-600 rounded-lg text-sm font-medium hover:bg-naver-light hover:text-naver-dark transition-colors cursor-pointer">
+                {tag.startsWith('#') ? tag : `#${tag}`}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+
+    </div>
+  );
+};

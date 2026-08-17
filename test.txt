@@ -1,0 +1,388 @@
+import React, { useState } from 'react';
+import ReactMarkdown from 'react-markdown';
+import { GeneratedBlog, Platform, AppStatus, BlogPostParams } from '../types';
+import { Copy, Check, Info, Image as ImageIcon, Quote, Smile, MapPin, Video, Film, RefreshCw, Sparkles, Cpu } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
+
+interface ResultDisplayProps {
+  data: Partial<Record<Platform, GeneratedBlog>>;
+  activePlatform: Platform;
+  setActivePlatform: (p: Platform) => void;
+  onGeneratePlatform: (p: Platform) => void;
+  status: AppStatus;
+  params: BlogPostParams;
+}
+
+const platformConfig: Record<Platform, { label: string; icon: string; bgClass: string; textClass: string }> = {
+  naver: { label: '네이버 블로그', icon: 'N', bgClass: 'bg-naver', textClass: 'text-white' },
+  wordpress: { label: '워드프레스', icon: 'W', bgClass: 'bg-blue-600', textClass: 'text-white' },
+  tistory: { label: '티스토리', icon: 'T', bgClass: 'bg-orange-500', textClass: 'text-white' },
+  blogspot: { label: '블로그스팟', icon: 'B', bgClass: 'bg-orange-600', textClass: 'text-white' },
+  instagram: { label: '인스타그램', icon: 'IG', bgClass: 'bg-pink-500', textClass: 'text-white' },
+  threads: { label: '스레드', icon: '@', bgClass: 'bg-black', textClass: 'text-white' },
+};
+
+export const ResultDisplay: React.FC<ResultDisplayProps> = ({ 
+  data, 
+  activePlatform, 
+  setActivePlatform,
+  onGeneratePlatform,
+  status,
+  params
+}) => {
+  const [copiedField, setCopiedField] = useState<string | null>(null);
+  
+  const currentData = data[activePlatform];
+
+  const handleGenerateClick = () => {
+    onGeneratePlatform(activePlatform);
+  };
+
+  
+
+  const handleCopyText = (text: string, field: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedField(field);
+    setTimeout(() => setCopiedField(null), 2000);
+  };
+
+  const handleCopyHtml = async (field: string) => {
+    const contentEl = document.getElementById('markdown-content');
+    if (!contentEl) return;
+    try {
+      const html = contentEl.innerHTML;
+      const blobHtml = new Blob([html], { type: 'text/html' });
+      const blobText = new Blob([contentEl.innerText], { type: 'text/plain' });
+      const data = [new ClipboardItem({ 'text/html': blobHtml, 'text/plain': blobText })];
+      await navigator.clipboard.write(data);
+      setCopiedField(field);
+      setTimeout(() => setCopiedField(null), 2000);
+    } catch (e) {
+      console.error(e);
+      // Fallback
+      handleCopyText(contentEl.innerText, field);
+    }
+  };
+
+  // Helper to retrieve capture images cyclically if multiple markers exist
+  const getCaptureImage = (index: number) => {
+    if (!currentData?.attachedAssets?.captures || currentData?.attachedAssets.captures.length === 0) return null;
+    return currentData?.attachedAssets.captures[index % currentData?.attachedAssets.captures.length];
+  };
+
+  // Internal counter for capture markers to assign different images
+  let captureMarkerCount = 0;
+
+  const getCharCount = (text: string) => {
+    const withoutSpaces = text.replace(/\s/g, '').length;
+    const withSpaces = text.length;
+    return `공백포함 ${withSpaces}자 / 공백제외 ${withoutSpaces}자`;
+  };
+
+  
+  return (
+    <div className="max-w-4xl mx-auto space-y-6 pb-10">
+      
+      
+      {/* Platform Tabs */}
+      <div className="flex flex-wrap gap-2 mb-4 border-b border-white/5 pb-4 relative z-10">
+        {(Object.keys(platformConfig)).map(platform => {
+          const config = platformConfig[platform];
+          const isActive = activePlatform === platform;
+          const hasData = !!data[platform];
+          
+          return (
+            <button
+              key={platform}
+              onClick={() => setActivePlatform(platform)}
+              className={`
+                relative flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm transition-all overflow-hidden
+                ${isActive ? 'text-white shadow-lg shadow-indigo-500/20' : 'text-slate-400 hover:text-slate-200 hover:bg-white/5'}
+              `}
+            >
+              {isActive && (
+                <motion.div
+                  layoutId="activeTab"
+                  className="absolute inset-0 bg-gradient-to-r from-indigo-500/20 to-purple-500/20 border border-indigo-500/30 rounded-xl"
+                  initial={false}
+                  transition={{ type: "spring", stiffness: 400, damping: 30 }}
+                />
+              )}
+              <span className={`relative z-10 w-6 h-6 rounded-lg flex items-center justify-center text-[11px] font-black shadow-inner ${hasData ? config.bgClass : 'bg-slate-800'} ${hasData ? config.textClass : 'text-slate-400'}`}>
+                {config.icon}
+              </span>
+              <span className="relative z-10">{config.label}</span>
+              {hasData && isActive && <Check className="w-3.5 h-3.5 text-green-400 ml-1 relative z-10" />}
+            </button>
+          );
+        })}
+      </div>
+{/* Raw Data Review Accordion */}
+      {(status === AppStatus.SUCCESS || Object.keys(data).length > 0) && (
+        <div className="mb-2">
+          <details className="group [&_summary::-webkit-details-marker]:hidden bg-slate-900/50 backdrop-blur-sm border border-slate-700/50 rounded-2xl overflow-hidden transition-all duration-500">
+            <summary className="flex cursor-pointer items-center justify-between gap-1.5 px-4 py-3 text-sm font-bold text-slate-400 hover:text-slate-200 hover:bg-white/5">
+              <div className="flex items-center gap-2">
+                <Info className="w-4 h-4 text-slate-400" />
+                <span>AI 원고 생성 기준 (Raw Data)</span>
+              </div>
+              <svg className="w-4 h-4 text-slate-400 transition duration-300 group-open:-rotate-180" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
+              </svg>
+            </summary>
+            
+            <div className="px-4 pb-4 pt-2 text-sm text-slate-600 grid gap-3 border-t border-slate-700/50">
+              <div>
+                <strong className="text-slate-300 block mb-1.5 text-xs tracking-wider">📌 메인 키워드</strong>
+                <div className="bg-[#0B0F19] px-4 py-3 border border-slate-700/50 text-slate-300 shadow-inner rounded-lg">{params.mainKeyword || '-'}</div>
+              </div>
+              <div>
+                <strong className="text-slate-300 block mb-1.5 text-xs tracking-wider">🏷️ 서브 키워드</strong>
+                <div className="bg-[#0B0F19] px-4 py-3 border border-slate-700/50 text-slate-300 shadow-inner rounded-lg">{params.subKeywords || '-'}</div>
+              </div>
+              <div>
+                <strong className="text-slate-300 block mb-1.5 text-xs tracking-wider">✍️ 사연 / 초안 데이터</strong>
+                <div className="bg-[#0B0F19] px-4 py-3 border border-slate-700/50 text-slate-300 shadow-inner rounded-lg whitespace-pre-wrap text-sm leading-relaxed max-h-40 overflow-y-auto">
+                  {params.draft || '-'}
+                </div>
+              </div>
+            </div>
+          </details>
+        </motion.div>
+        </motion.div>
+      )}
+
+      
+      {status === AppStatus.GENERATING_CONTENT ? (
+        <motion.div 
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="flex flex-col items-center justify-center h-full text-slate-400 bg-slate-900/40 backdrop-blur-xl rounded-3xl border border-indigo-500/20 shadow-2xl p-12 min-h-[500px] relative overflow-hidden"
+
+      ) : !currentData ? (
+        <motion.div 
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="flex flex-col items-center justify-center h-full bg-slate-900/30 backdrop-blur-md rounded-3xl border border-slate-700/50 shadow-xl p-12 min-h-[500px] relative overflow-hidden"
+        >
+          <div className="w-24 h-24 mb-8 rounded-3xl bg-slate-800/50 border border-slate-700 flex items-center justify-center text-slate-400 shadow-inner">
+            <span className="font-black text-4xl">{platformConfig[activePlatform].icon}</span>
+          </div>
+          <h3 className="text-2xl font-bold text-white mb-3">{platformConfig[activePlatform].label}용 AI 원고가 없습니다</h3>
+          <p className="text-slate-400 text-center max-w-md mb-10 leading-relaxed">
+            좌측에 입력하신 데이터를 바탕으로 {platformConfig[activePlatform].label} 플랫폼에 완벽하게 최적화된 콘텐츠를 즉시 생성할 수 있습니다.
+          </p>
+          <motion.button 
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            onClick={handleGenerateClick}
+            className={`px-8 py-4 rounded-2xl font-bold text-white shadow-xl flex items-center gap-3 transition-colors ${platformConfig[activePlatform].bgClass}`}
+          >
+            <Cpu className="w-5 h-5" />
+            {platformConfig[activePlatform].label} 전용 원고 생성
+          </motion.button>
+        </motion.div>
+) : (
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ staggerChildren: 0.1 }} className="space-y-8 relative z-10">
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+          {/* SEO Strategy Banner */}
+          <div className="bg-indigo-500/10 rounded-xl p-5 border border-indigo-500/20 flex items-start gap-4">
+            <div className="bg-indigo-500/20 p-2 rounded-lg text-indigo-400 mt-0.5">
+              <Info className="w-5 h-5" />
+            </div>
+            <div>
+              <h4 className="font-bold text-indigo-300 mb-1 flex items-center gap-2">
+                {platformConfig[activePlatform].label} 최적화 알고리즘 반영 완료
+              </h4>
+              <p className="text-sm text-indigo-200 leading-relaxed">
+                {currentData.seoStrategy}
+              </p>
+            </div>
+          </div>
+
+          </motion.div>
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+          {/* Reference Info Banner */}
+          {currentData.referenceInfo && (
+            <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl px-5 py-3 text-sm text-slate-400 flex items-center gap-2">
+              <span className="font-bold text-slate-300">참고한 공식 정보:</span>
+              <span>{currentData.referenceInfo}</span>
+            </div>
+          )}
+
+          </motion.div>
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+          {/* Title Output */}
+          {currentData.titles && typeof currentData.titles === 'object' && (
+            <div className="bg-slate-900/60 backdrop-blur-md rounded-3xl border border-slate-700/50 shadow-2xl overflow-hidden">
+              <div className="bg-slate-800/40 px-6 py-4 border-b border-slate-700/50 flex justify-between items-center">
+                <div className="flex items-center gap-3">
+                  <span className="font-bold text-slate-300 text-sm">추천 제목 3종 (Title Options)</span>
+                  <span className="text-[11px] bg-slate-700 text-slate-300 px-2 py-0.5 rounded-full">최대 25~30자 권장</span>
+                </div>
+              </div>
+              <div className="p-0 divide-y divide-slate-700/50">
+                {[
+                  { id: 'standard', label: '검색 노출 최적화 (Standard)', value: currentData.titles.standard || '제목 생성 오류' },
+                  { id: 'emotional', label: '감성 자극형 (Emotional)', value: currentData.titles.emotional || '제목 생성 오류' },
+                  { id: 'clickbait', label: '호기심 유발형 (Click-bait)', value: currentData.titles.clickbait || '제목 생성 오류' },
+                ].map((item) => (
+                  <div key={item.id} className="p-5 hover:bg-slate-800/50 transition-colors flex justify-between items-start group gap-4">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2 mb-1.5">
+                        <span className={`text-xs font-bold px-2 py-0.5 rounded-md ${platformConfig[activePlatform].bgClass} bg-opacity-10 text-slate-200`}>{item.label}</span>
+                        <span className="text-[11px] text-slate-400">{item.value.length}자</span>
+                      </div>
+                      <h1 className="text-lg font-bold text-white leading-tight">
+                        {item.value}
+                      </h1>
+                    </div>
+                    <button 
+                      onClick={() => handleCopyText(item.value, 'title-' + item.id)}
+                      className="text-xs flex items-center gap-1 text-slate-400 hover:text-slate-200 transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100 py-2 px-3 border border-slate-200 rounded-lg bg-white shadow-sm"
+                    >
+                      {copiedField === 'title-' + item.id ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4" />}
+                      {copiedField === 'title-' + item.id ? '복사됨' : '복사'}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          </motion.div>
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+          {/* Body Content */}
+          <div className="bg-slate-900/60 backdrop-blur-md rounded-3xl border border-slate-700/50 shadow-2xl overflow-hidden">
+            <div className="bg-slate-800/40 px-6 py-4 border-b border-slate-700/50 flex justify-between items-center sticky top-0 z-10">
+              <div className="flex items-center gap-3">
+                <span className="font-bold text-slate-300 text-sm">본문 (Body)</span>
+                <span className="text-[11px] bg-slate-700 text-slate-300 px-2 py-0.5 rounded-full">{getCharCount(currentData.content)}</span>
+              </div>
+              <button 
+                onClick={() => handleCopyHtml('content')}
+                className={`text-sm font-bold flex items-center gap-2 px-4 py-1.5 rounded-lg text-white transition-all ${platformConfig[activePlatform].bgClass}`}
+              >
+                {copiedField === 'content' ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                {copiedField === 'content' ? '복사 완료!' : '블로그 서식 그대로 복사'}
+              </button>
+            </div>
+            
+            {/* The Markdown Render Area */}
+            <div className="p-8 prose prose-invert prose-indigo max-w-none" id="markdown-content">
+              <ReactMarkdown 
+                components={{
+                  blockquote: ({ children }) => (
+                    <blockquote style={{ borderLeft: '4px solid #6366f1', paddingLeft: '16px', margin: '32px 0', color: '#94a3b8', fontSize: '1.05rem', wordBreak: 'keep-all' }}>
+                      {children}
+                    </blockquote>
+                  ),
+                  h2: ({ children }) => (
+                    <h2 style={{ fontSize: '1.4rem', fontWeight: '800', color: '#f8fafc', marginTop: '48px', marginBottom: '20px', letterSpacing: '-0.02em' }}>
+                      {children}
+                    </h2>
+                  ),
+                  h3: ({ children }) => (
+                    <h3 style={{ fontSize: '1.2rem', fontWeight: '700', color: '#f1f5f9', marginTop: '32px', marginBottom: '16px', letterSpacing: '-0.02em' }}>
+                      {children}
+                    </h3>
+                  ),
+                  hr: () => (
+                    <hr style={{ border: 'none', borderTop: '1px solid #334155', margin: '40px 0' }} />
+                  ),
+                  strong: ({ children }) => (
+                    <strong style={{ fontWeight: '800', color: '#f8fafc' }}>
+                      {children}
+                    </strong>
+                  ),
+                  p: ({ children }) => {
+                    const text = String(children);
+                    if (text.includes('[🎬 영상 GIF]')) { 
+                       return (
+                         <div className="my-6">
+                           {currentData.attachedAssets?.gif ? (
+                             <div className="rounded-xl overflow-hidden border border-slate-200 shadow-md">
+                               <img src={currentData.attachedAssets.gif} alt="Video GIF" className="w-full h-auto max-w-[320px] mx-auto" />
+                             </div>
+                           ) : null}
+                         </div>
+                       );
+                    }
+                    if (text.includes('[🎞️ 영상 캡처')) {
+                      const currentImage = getCaptureImage(captureMarkerCount);
+                      captureMarkerCount++;
+                      return (
+                        <div className="my-6 space-y-2">
+                           {currentImage ? (
+                             <div className="rounded-xl overflow-hidden border border-slate-200 shadow-sm">
+                               <img src={currentImage} alt="Video Capture" className="w-full h-auto" />
+                             </div>
+                           ) : null}
+                        </div>
+                      );
+                    }
+                    if (text.includes('[📸 사진 가이드:')) { 
+                       const contentStr = text.replace('[📸 사진 가이드:', '').replace(']', '');
+                       return (
+                         <div className="my-6 bg-slate-800/50 border-2 border-dashed border-slate-600 rounded-xl p-6 flex flex-col items-center justify-center gap-2 group hover:border-naver hover:bg-naver-light/20 transition-colors cursor-pointer">
+                           <div className="p-3 bg-slate-700 rounded-full text-slate-300 group-hover:text-naver shadow-sm mb-1">
+                             <ImageIcon className="w-6 h-6" />
+                           </div>
+                           <span className="text-sm font-bold text-slate-300 group-hover:text-naver-dark">사진 삽입 위치</span>
+                           <span className="text-xs text-slate-400 text-center max-w-sm">{contentStr}</span>
+                         </div>
+                       );
+                    }
+                    if (text.includes('[😊 스티커:')) {
+                      const contentStr = text.replace('[😊 스티커:', '').replace(']', '');
+                      return (
+                        <div className="my-4 flex justify-center">
+                          <div className="px-4 py-2 bg-amber-500/10 border border-amber-500/20 rounded-full flex items-center gap-2 text-amber-400 text-sm font-medium">
+                            <Smile className="w-4 h-4" />
+                            <span>스티커 추천: {contentStr}</span>
+                          </div>
+                        </div>
+                      );
+                    }
+                    if (text.includes('[📍 지도:')) {
+                      const contentStr = text.replace('[📍 지도:', '').replace(']', '');
+                      return (
+                        <div className="my-4 mx-4 p-3 bg-white border border-slate-200 rounded-lg shadow-sm flex items-center gap-3">
+                          <div className="p-2 bg-green-500/10 text-green-400 rounded-lg">
+                            <MapPin className="w-5 h-5" />
+                          </div>
+                          <div className="flex flex-col">
+                            <span className="text-xs text-slate-400">지도 첨부</span>
+                            <span className="text-sm font-bold text-slate-200">{contentStr}</span>
+                          </div>
+                        </div>
+                      );
+                    }
+                    return <p style={{ marginBottom: '24px', lineHeight: '1.8', color: '#cbd5e1', fontSize: '16px', wordBreak: 'keep-all' }}>{children}</p>;
+                  }
+                }}
+              >
+                {currentData.content}
+              </ReactMarkdown>
+            </div>
+          </div>
+          
+          </motion.div>
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+          {/* Hashtags */}
+          <div className="bg-slate-900/60 backdrop-blur-md rounded-3xl border border-slate-700/50 shadow-2xl p-6">
+            <span className="font-bold text-slate-300 text-sm mb-3 block">추천 해시태그</span>
+            <div className="flex flex-wrap gap-2">
+              {currentData.hashtags.map((tag, index) => (
+                <span key={index} className="text-sm text-slate-600 bg-slate-100 px-3 py-1 rounded-full">
+                  {tag.startsWith('#') ? tag : `#${tag}`}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+};
